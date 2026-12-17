@@ -191,7 +191,7 @@ public final class MCLauncherGUI extends JFrame {
     private static boolean isWindows() { return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win"); }
 
     public static void main(String[] args) {
-        Path base = args.length > 0 ? Path.of(args[0]) : Path.of(System.getProperty("user.dir"));
+        Path base = args.length > 0 ? Path.of(args[0]) : Path.of(System.getProperty("user.home"), ".mclauncher");
         SwingUtilities.invokeLater(() -> new MCLauncherGUI(base).setVisible(true));
     }
 }

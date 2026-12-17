@@ -1,0 +1,52 @@
+name: Build and release MCLauncher
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Compile standalone application
+        run: |
+          mkdir -p build/classes release
+          javac -encoding UTF-8 --release 21 -d build/classes MCLauncherGUI.java
+          jar --create \
+            --file release/MCLauncher.jar \
+            --main-class MCLauncherGUI \
+            -C build/classes .
+          jar --list --file release/MCLauncher.jar | grep -q '^MCLauncherGUI.class$'
+          unzip -p release/MCLauncher.jar META-INF/MANIFEST.MF | grep -q '^Main-Class: MCLauncherGUI'
+
+      - name: Upload JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MCLauncher-JAR
+          path: release/MCLauncher.jar
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" release/MCLauncher.jar \
+            --title "MCLauncher $TAG" \
+            --generate-notes
