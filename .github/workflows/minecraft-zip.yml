@@ -80,10 +80,12 @@ jobs:
 
       - name: Stage launcher and tools
         run: |
-          mkdir -p package/Minecraft/tools
+          mkdir -p package/Minecraft/tools package/downloads
 
           cp mclauncher-tui.sh package/
+          cp MCLauncherGUI.java Avvia-GUI.bat package/
           cp README.md package/
+          cp downloads/neoforge-21.1.268-installer.jar package/downloads/
 
           curl -fsSL -o package/Minecraft/tools/jq.exe \
             https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-windows-amd64.exe
@@ -314,51 +316,16 @@ jobs:
           # Select the newest compatible stable version.
           # If only prereleases exist, use the newest available one.
 
-          neoforge_version=$(python - "$prefix" "$metadata" <<'PY'
-          import sys
-          import re
-          import xml.etree.ElementTree as ET
+          neoforge_version=$(grep -oE '<version>[^<]+' "$metadata" \
+            | cut -d'>' -f2 \
+            | grep "^$prefix" \
+            | grep -Eiv '(alpha|beta|rc|snapshot|pre)' \
+            | sort -V | tail -n 1)
 
-          prefix = sys.argv[1]
-          metadata = sys.argv[2]
-
-          root = ET.parse(metadata).getroot()
-
-          versions = [
-              node.text.strip()
-              for node in root.findall(".//version")
-              if node.text and node.text.strip().startswith(prefix)
-          ]
-
-          if not versions:
-              print(
-                  f"No NeoForge version found for prefix {prefix}",
-                  file=sys.stderr
-              )
-              sys.exit(1)
-
-          def version_key(value):
-              parts = re.split(r"([0-9]+)", value)
-
-              return tuple(
-                  (0, int(part)) if part.isdigit()
-                  else (1, part.lower())
-                  for part in parts if part
-              )
-
-          stable = [
-              version for version in versions
-              if not re.search(
-                  r"(?i)(alpha|beta|rc|snapshot|pre)",
-                  version
-              )
-          ]
-
-          candidates = stable if stable else versions
-
-          print(max(candidates, key=version_key))
-          PY
-          )
+          if [ -z "$neoforge_version" ]; then
+            neoforge_version=$(grep -oE '<version>[^<]+' "$metadata" \
+              | cut -d'>' -f2 | grep "^$prefix" | sort -V | tail -n 1)
+          fi
 
           [ -n "$neoforge_version" ] || {
             echo "::error::Could not determine NeoForge version"
