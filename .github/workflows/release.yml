@@ -22,6 +22,14 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Download official NeoForge installer resource
+        run: |
+          mkdir -p build/resources/embedded
+          curl --fail --location --retry 3 \
+            https://maven.neoforged.net/releases/net/neoforged/neoforge/21.1.234/neoforge-21.1.234-installer.jar \
+            --output build/resources/embedded/neoforge-installer.jar
+          unzip -tq build/resources/embedded/neoforge-installer.jar
+
       - name: Compile standalone application
         run: |
           mkdir -p build/classes release
@@ -30,7 +38,9 @@ jobs:
             --file release/MCLauncher.jar \
             --main-class MCLauncherGUI \
             -C build/classes .
+          jar --update --file release/MCLauncher.jar -C build/resources .
           jar --list --file release/MCLauncher.jar | grep -q '^MCLauncherGUI.class$'
+          jar --list --file release/MCLauncher.jar | grep -q '^embedded/neoforge-installer.jar$'
           unzip -p release/MCLauncher.jar META-INF/MANIFEST.MF | grep -q '^Main-Class: MCLauncherGUI'
 
       - name: Upload JAR artifact
